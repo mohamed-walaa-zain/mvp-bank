@@ -102,7 +102,7 @@ class BankingApiTest extends TestCase
         $this->asUser($account->user);
         $this->operation($account, 'deposits', '10.00', 'same-key')->assertCreated();
 
-        $this->operation($account, 'deposits', '11.00', 'same-key')->assertConflict();
+        $this->operation($account, 'deposits', '11.00', 'same-key')->assertConflict()->assertHeader('X-Bank-Rejection', '1');
         $this->operation($account, 'withdrawals', '10.00', 'same-key')->assertConflict();
         $this->assertSame(1000, $account->fresh()->balance_minor);
         $this->assertDatabaseCount('transactions', 1);
@@ -146,7 +146,8 @@ class BankingApiTest extends TestCase
         $this->asUser($account->user);
         $url = '/api/v1/accounts/'.$account->reference.'/deposits';
 
-        $this->postJson($url, ['amount' => '1.00', 'idempotency_key' => 'body-key'])->assertUnprocessable()->assertJsonValidationErrors('idempotency_key');
+        $this->postJson($url, ['amount' => '1.00', 'idempotency_key' => 'body-key'])->assertUnprocessable()
+            ->assertJsonValidationErrors('idempotency_key')->assertHeader('X-Bank-Rejection', '1');
         $this->operation($account, 'deposits', '1', 'bad key')->assertUnprocessable()->assertJsonValidationErrors('idempotency_key');
         $this->withHeader('Idempotency-Key', 'good-key')->postJson($url, ['amount' => '1.00', 'currency' => 'USD'])
             ->assertUnprocessable()->assertJsonValidationErrors('currency');
@@ -194,7 +195,7 @@ class BankingApiTest extends TestCase
         foreach ([User::factory()->create(), User::factory()->admin()->create()] as $user) {
             $this->asUser($user);
             foreach (['deposits', 'withdrawals', 'transfers'] as $operation) {
-                $this->operation($account, $operation, '1.00', 'key')->assertNotFound();
+                $this->operation($account, $operation, '1.00', 'key')->assertNotFound()->assertHeaderMissing('X-Bank-Rejection');
             }
         }
         $this->postJson('/api/v1/accounts', ['currency' => 'EGP'])->assertForbidden();
@@ -246,6 +247,22 @@ class BankingApiTest extends TestCase
         $this->getJson('/api/v1/accounts')->assertUnauthorized();
         $this->postJson('/api/v1/accounts', ['currency' => 'EGP'])->assertUnauthorized();
         $this->getJson('/api/v1/transactions')->assertUnauthorized();
+    }
+
+    public function test_admin_history_keeps_timestamp_and_id_order_across_pages(): void
+    {
+        $this->freezeTime();
+        $account = Account::factory()->create();
+        $transactions = Transaction::factory()->count(27)->deposit($account)->create();
+        $older = Transaction::factory()->create(['created_at' => now()->subDay()]);
+        $this->asUser(User::factory()->admin()->create());
+
+        $first = $this->getJson('/api/v1/transactions')->assertOk()->assertJsonCount(25, 'data')
+            ->assertJsonPath('meta.total', 28)->assertJsonPath('meta.last_page', 2);
+        $second = $this->getJson('/api/v1/transactions?page=2')->assertOk()->assertJsonCount(3, 'data');
+
+        $this->assertSame($transactions->reverse()->take(25)->pluck('reference')->all(), array_column($first->json('data'), 'reference'));
+        $this->assertSame([$transactions[1]->reference, $transactions[0]->reference, $older->reference], array_column($second->json('data'), 'reference'));
     }
 
     private function asUser(User $user): void

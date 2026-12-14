@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
@@ -86,9 +87,14 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
+            'url' => env('DATABASE_URL') ?: env('DB_URL'),
+            'pooled' => env('DB_POOLED', false),
+            'direct' => env('DATABASE_URL_UNPOOLED')
+                ? (new ConfigurationUrlParser)->parseConfiguration(['url' => env('DATABASE_URL_UNPOOLED'), 'port' => '5432'])
+                : array_filter(['host' => env('DB_DIRECT_HOST')]),
+            'application_name' => env('DB_APPLICATION_NAME', 'mvp-bank'),
             'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '5432'),
+            'port' => env('DATABASE_URL') || env('DB_URL') ? '5432' : env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),

@@ -8,6 +8,7 @@ import {
     readPending,
     readSession,
     request,
+    resolveUnreadablePending,
     saveSession,
 } from './api';
 import {
@@ -164,7 +165,7 @@ function Dashboard({
     const [busy, setBusy] = useState(false);
     const [hidden, setHidden] = useState(false);
     const [operation, setOperation] = useState<Operation | null>(null);
-    const [pending, setPending] = useState<PendingOperation | null>(() =>
+    const [pending, setPending] = useState<PendingOperation | 'unreadable' | null>(() =>
         readPending(session.user.id),
     );
     const [receipt, setReceipt] = useState<Transaction | null>(null);
@@ -255,6 +256,19 @@ function Dashboard({
         } finally {
             lock.current = false;
             setBusy(false);
+        }
+    }
+    function resolvePending() {
+        if (pending !== 'unreadable') return;
+        try {
+            if (resolveUnreadablePending(session.user.id, () => window.confirm(
+                'Have you checked your transaction history and confirmed the result of the earlier operation? Clearing this saved record does not cancel or reverse any money movement. Only continue if it is resolved.',
+            ))) {
+                setPending(null);
+                setActionError('');
+            }
+        } catch {
+            setActionError('We couldn’t clear the saved record. Restore browser storage access and try again.');
         }
     }
     const navigation: { screen: Screen; label: string; icon: string }[] = [
@@ -441,7 +455,19 @@ function Dashboard({
                         </button>
                     </div>
                     {actionError && <Notice>{actionError}</Notice>}
-                    {pending && !admin && (
+                    {pending === 'unreadable' && !admin && (
+                        <Notice>
+                            We couldn’t read a saved money operation. Check your
+                            transaction history and resolve it with the bank
+                            before making another operation. Keep this browser’s
+                            saved data until the result is confirmed.
+                            {' '}
+                            <button className="text-link" onClick={resolvePending}>
+                                I’ve resolved this operation
+                            </button>
+                        </Notice>
+                    )}
+                    {pending && pending !== 'unreadable' && !admin && (
                         <Notice tone="info">
                             A money operation still needs confirmation.{' '}
                             <button
@@ -1053,7 +1079,7 @@ function Dashboard({
                     </footer>
                 </main>
             </div>
-            {operation && account && (
+            {operation && account && pending !== 'unreadable' && (
                 <MoneyDialog
                     session={session}
                     account={account}

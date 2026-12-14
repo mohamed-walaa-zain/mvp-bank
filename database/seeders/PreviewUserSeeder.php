@@ -22,14 +22,14 @@ class PreviewUserSeeder extends Seeder
         foreach ($accounts as $account) {
             $password = config('preview.passwords.'.$account['key']);
 
-            if (! is_string($password) || $password === '' || strlen($password) > 72 || str_contains($password, "\0")) {
-                throw new InvalidArgumentException('Provide all three preview passwords, each between 1 and 72 bytes with no null characters.');
+            if (! is_string($password) || mb_strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
+                throw new InvalidArgumentException('Provide all three preview passwords, each at least 12 characters and at most 72 bytes with no null characters.');
             }
         }
 
         DB::transaction(function () use ($accounts): void {
             foreach ($accounts as $account) {
-                $user = User::query()->firstOrNew(['email' => $account['email']]);
+                $user = User::query()->lockForUpdate()->firstOrNew(['email' => $account['email']]);
                 $password = config('preview.passwords.'.$account['key']);
 
                 if (! $user->exists) {
@@ -41,6 +41,10 @@ class PreviewUserSeeder extends Seeder
                 }
 
                 $user->role = $account['role'];
+
+                if ($user->exists && $user->isDirty(['password', 'role'])) {
+                    $user->tokens()->delete();
+                }
 
                 if ($user->isDirty()) {
                     $user->save();

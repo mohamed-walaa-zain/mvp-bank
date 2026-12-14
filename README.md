@@ -1,16 +1,16 @@
 # MVP Bank API
 
-A simulated banking API built in reviewable stages with Laravel and MySQL.
+A simulated banking application built with Laravel, with MySQL for local development and Neon PostgreSQL for hosting.
 Start with EGP; transfers must use the same currency.
 
 ## Completed MVP
 
 Laravel 13.33.0 and Sanctum 4.3.3 are installed. Exact dependency versions are recorded in `composer.lock`.
-Authentication, accounts, simulated money operations, transaction history, admin controls, audit history, tests, and API documentation are implemented. The local application database is migrated and EGP is seeded. Separate application and test database credentials are configured in ignored environment files. No customer or admin login is pre-created.
+Authentication, accounts, simulated money operations, transaction history, admin controls, audit history, tests, and API documentation are implemented. The local application database is migrated and EGP is seeded. Separate application and test database credentials are configured in ignored environment files. Fresh installations seed no login accounts; the hosted copy retains the local users selected for migration.
 
 ## Start here
 
-Requirements: 64-bit PHP 8.3 or newer, Composer, and MySQL 8.4 or newer (verified with MySQL 9.6). No frontend build is needed.
+Requirements: 64-bit PHP 8.3 or newer, Composer, and MySQL 8.4 or newer (verified with MySQL 9.6). The included React frontend requires Node.js 22 or newer; run `npm ci` and `npm run build` after frontend changes.
 
 Start this prepared workspace:
 
@@ -29,6 +29,18 @@ php artisan bank:create-admin "Bank Admin" admin@example.com
 The command asks for a hidden password and confirmation. Admins log in through the same `/auth/login` endpoint. Existing customers are never silently promoted or overwritten.
 
 Suggested first API flow: register → save bearer token → open EGP account → deposit → view account/history → register a second customer and open their account → transfer using their account reference. Send `Content-Type: application/json`, `Accept: application/json`, and `Authorization: Bearer <access_token>` on protected JSON requests. Use a new `Idempotency-Key` for each new money operation.
+
+## Hosted database — Frankfurt
+
+The live site is https://mvp-bank-lol-0f48.vercel.app. Its existing Vercel sign-in protection remains enabled.
+
+MVP Bank has its own Neon project, **mvp-bank-db**, using PostgreSQL 18.6 in AWS Frankfurt (`eu-central-1`). The Vercel application runs in Frankfurt (`fra1`) so database queries stay within the same region. This project and its credentials are separate from MASR Security.
+
+Production uses `DB_CONNECTION=pgsql`, a pooled `DATABASE_URL` for application traffic, and `DATABASE_URL_UNPOOLED` for migrations and maintenance, with SSL required. Laravel automatically routes schema operations through the direct endpoint. `.env.neon.example` documents the production variable names without real credentials. Existing MySQL migrations preserve their original behavior and select PostgreSQL-compatible collations on fresh PostgreSQL installations.
+
+Local development remains on its separate `mvp_bank` MySQL database. Local and hosted data do not automatically synchronize. Tests use only the dedicated `mvp_bank_test` database; they reject production URLs and direct-endpoint overrides.
+
+On 2026-10-17, you selected the local MySQL data as the transfer source because the old hosted Aiven hostname returned NXDOMAIN. The verified copy contains **3 users, 1 account, 1 currency, and 0 transactions**. The transfer preserves password hashes, account references, balances, request keys, tokens, and audit records when present. The unavailable old hosted data could not be compared with this local snapshot. Each persistent table is compared record by record using a SHA-256 checksum before the live app switches databases. Cache entries and cache locks are deliberately recreated. An encrypted pre-transfer snapshot, its recovery key, and the table verification report are kept privately under `storage/app/private/backups/mysql-to-neon-2026-10-17/`, outside version control and deployment uploads. Keep both the encrypted snapshot and its recovery key when copying this backup.
 
 ## Review file by file
 
@@ -235,10 +247,10 @@ php artisan route:list
 composer test
 ```
 
-The full suite passed on 2026-09-23: **132 tests, 517 assertions**. It covers models, MySQL constraints, authentication, permissions, decimal precision, money operations, retries, history privacy, rollback, admin controls, and admin creation. Five concurrency tests use separate PHP processes and inspect MySQL lock waits to verify overlapping requests: double-spend prevention, duplicate retries, opposing transfers, duplicate account opening, and account freezing.
+On 2026-10-17, the full Laravel suite passed on both PostgreSQL and MySQL: **154 tests, 615 assertions** per engine. The frontend passed **49 tests**, TypeScript checking, and its production build. It covers models, MySQL constraints, authentication, permissions, decimal precision, money operations, retries, history privacy, rollback, admin controls, and admin creation. Concurrency tests use separate PHP processes and inspect database lock waits to verify overlapping requests: double-spend prevention, duplicate retries, opposing transfers, duplicate account opening, and account freezing.
 
-The dedicated `mvp_bank_test` database and `.env.testing` are already configured in this workspace. Tests rebuild this database; never store application data there. The application database is separate. `phpunit.xml` fixes the test database name, and `tests/TestCase.php` rejects cached configuration or an unexpected database configuration before tests run.
+The dedicated `mvp_bank_test` database and `.env.testing` are already configured in this workspace. Tests rebuild this database; never store application data there. The application database is separate. `phpunit.xml` fixes the test database name, and `tests/TestCase.php` rejects cached configuration, production URL/direct overrides, or an unexpected database configuration before tests run.
 
 For a fresh copy, create an empty `mvp_bank_test` database, copy `.env.testing.example` to `.env.testing`, generate its key with `php artisan key:generate --env=testing`, and configure a user with access only to that database. Concurrency tests additionally need SELECT permission on `performance_schema.data_locks` and `performance_schema.data_lock_waits`. The local test user has those grants.
 
-OpenAPI documentation is validated against the OpenAPI 3.0 schema and checked against the actual route list. No frontend or real payment-provider integration is included in this API MVP.
+OpenAPI documentation is validated against the OpenAPI 3.0 schema and checked against the actual route list. The application includes a React frontend. Money remains simulated; no real payment provider is connected.

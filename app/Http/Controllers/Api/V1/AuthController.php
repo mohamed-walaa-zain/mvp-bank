@@ -38,22 +38,29 @@ class AuthController extends Controller
     public function login(LoginRequest $request): JsonResponse
     {
         $credentials = $request->validated();
-        $user = (new Timebox)->call(function () use ($credentials): User {
+
+        return (new Timebox)->call(function () use ($credentials, $request): JsonResponse {
             $user = User::query()->where('email', $credentials['email'])->first();
 
             if (! $user || ! Hash::check($credentials['password'], $user->password)) {
                 throw new AuthenticationException('Invalid email or password.');
             }
 
-            return $user;
+            return DB::transaction(function () use ($credentials, $request): JsonResponse {
+                $user = User::query()->where('email', $credentials['email'])->lockForUpdate()->first();
+
+                if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+                    throw new AuthenticationException('Invalid email or password.');
+                }
+
+                if (Hash::needsRehash($user->password)) {
+                    $user->password = Hash::make($credentials['password']);
+                    $user->save();
+                }
+
+                return $this->tokenResponse($request, $user);
+            }, 3);
         }, 200_000);
-
-        if (Hash::needsRehash($user->password)) {
-            $user->password = Hash::make($credentials['password']);
-            $user->save();
-        }
-
-        return $this->tokenResponse($request, $user);
     }
 
     public function me(Request $request): JsonResponse

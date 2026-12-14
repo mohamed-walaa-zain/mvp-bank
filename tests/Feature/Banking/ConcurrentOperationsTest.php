@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\User;
 use App\Services\AccountStatusService;
 use Closure;
+use Database\Seeders\PreviewUserSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,31 @@ class ConcurrentOperationsTest extends TestCase
         $this->assertDatabaseCount('accounts', 1);
     }
 
+    public function test_waiting_logins_cannot_issue_tokens_using_a_password_replaced_by_preview_provisioning(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'preview-admin@example.test',
+            'password' => 'original-password-123',
+        ]);
+        config(['preview.passwords' => [
+            'admin' => 'replacement-password-123',
+            'customer' => 'test-customer-secret',
+            'recipient' => 'test-recipient-secret',
+        ]]);
+        $payload = ['operation' => 'login', 'credentials' => [
+            'email' => $user->email,
+            'password' => 'original-password-123',
+        ]];
+
+        $results = $this->runTogether($user, [$payload, $payload], function (): void {
+            $this->seed(PreviewUserSeeder::class);
+        });
+
+        $this->assertSame([401, 401], $this->statuses($results));
+        $this->assertTrue($user->fresh()->isAdmin());
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
     public function test_waiting_money_requests_observe_a_freeze_before_they_resume(): void
     {
         $account = Account::factory()->create();
@@ -88,27 +114,41 @@ class ConcurrentOperationsTest extends TestCase
         $this->assertDatabaseCount('account_status_changes', 1);
     }
 
+    public function test_wrong_password_returns_401_without_waiting_for_a_locked_user(): void
+    {
+        $user = User::factory()->create(['password' => 'correct-password-123']);
+        $process = $this->workerProcess(['operation' => 'login', 'credentials' => [
+            'email' => $user->email,
+            'password' => 'incorrect-password-123',
+        ]]);
+        $process->setTimeout(5);
+        DB::beginTransaction();
+        User::query()->where('email', $user->email)->lockForUpdate()->firstOrFail();
+
+        try {
+            $this->assertSame(0, $process->run(), $process->getErrorOutput());
+            $this->assertSame(['status' => 401], json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR));
+            $this->assertDatabaseCount('personal_access_tokens', 0);
+        } finally {
+            DB::rollBack();
+            if ($process->isRunning()) {
+                $process->stop(1);
+            }
+        }
+    }
+
     /** @return array<int, array<string, mixed>> */
     private function runTogether(Model $record, array $payloads, ?Closure $beforeRelease = null): array
     {
         $processes = [];
         DB::beginTransaction();
-        $record->newQuery()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
+        $record->newQuery()
+            ->where($record instanceof User ? 'email' : $record->getKeyName(), $record instanceof User ? $record->email : $record->getKey())
+            ->lockForUpdate()->firstOrFail();
 
         try {
             foreach ($payloads as $payload) {
-                $process = new Process([PHP_BINARY, base_path('tests/Fixtures/bank_worker.php'), json_encode($payload, JSON_THROW_ON_ERROR)], base_path(), [
-                    'APP_ENV' => 'testing',
-                    'DB_CONNECTION' => 'mysql',
-                    'DB_DATABASE' => 'mvp_bank_test',
-                    'DB_URL' => '',
-                    'DB_HOST' => config('database.connections.mysql.host'),
-                    'DB_PORT' => (string) config('database.connections.mysql.port'),
-                    'DB_SOCKET' => config('database.connections.mysql.unix_socket'),
-                    'DB_USERNAME' => config('database.connections.mysql.username'),
-                    'DB_PASSWORD' => config('database.connections.mysql.password'),
-                    'CACHE_STORE' => 'array',
-                ]);
+                $process = $this->workerProcess($payload);
                 $process->setTimeout(15);
                 $process->start();
                 $processes[] = $process;
@@ -116,13 +156,24 @@ class ConcurrentOperationsTest extends TestCase
 
             $deadline = microtime(true) + 5;
             do {
-                $waiting = DB::selectOne(<<<'SQL'
+                if (DB::getDriverName() === 'pgsql') {
+                    DB::select('SELECT pg_stat_clear_snapshot()');
+                    $waiting = DB::selectOne(<<<'SQL'
+                        SELECT COUNT(*) AS waiting_count
+                        FROM pg_stat_activity
+                        WHERE datname = current_database()
+                            AND application_name = 'mvp-bank-test-worker'
+                            AND cardinality(pg_blocking_pids(pid)) > 0
+                        SQL)->waiting_count;
+                } else {
+                    $waiting = DB::selectOne(<<<'SQL'
                     SELECT COUNT(DISTINCT waits.REQUESTING_ENGINE_TRANSACTION_ID) AS waiting_count
                     FROM performance_schema.data_lock_waits AS waits
                     JOIN performance_schema.data_locks AS locks
                         ON waits.REQUESTING_ENGINE_LOCK_ID = locks.ENGINE_LOCK_ID
                     WHERE locks.OBJECT_SCHEMA = 'mvp_bank_test'
                     SQL)->waiting_count;
+                }
                 if ((int) $waiting >= 2) {
                     break;
                 }
@@ -150,6 +201,32 @@ class ConcurrentOperationsTest extends TestCase
                 }
             }
         }
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function workerProcess(array $payload): Process
+    {
+        $driver = config('database.default');
+        $connection = config("database.connections.{$driver}");
+
+        return new Process([PHP_BINARY, base_path('tests/Fixtures/bank_worker.php'), json_encode($payload, JSON_THROW_ON_ERROR)], base_path(), [
+            'APP_ENV' => 'testing',
+            'DB_CONNECTION' => $driver,
+            'DB_DATABASE' => 'mvp_bank_test',
+            'DB_URL' => '',
+            'DATABASE_URL' => '',
+            'DATABASE_URL_UNPOOLED' => '',
+            'DB_DIRECT_HOST' => '',
+            'DB_POOLED' => 'false',
+            'DB_APPLICATION_NAME' => 'mvp-bank-test-worker',
+            'DB_HOST' => $connection['host'],
+            'DB_PORT' => (string) $connection['port'],
+            'DB_SOCKET' => $connection['unix_socket'] ?? '',
+            'DB_USERNAME' => $connection['username'],
+            'DB_PASSWORD' => $connection['password'],
+            'DB_SSLMODE' => $connection['sslmode'] ?? 'prefer',
+            'CACHE_STORE' => 'array',
+        ]);
     }
 
     /** @return array<int, int> */

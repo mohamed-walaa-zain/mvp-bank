@@ -41,6 +41,7 @@ export interface Session {
 export type Operation = 'deposit' | 'withdrawal' | 'transfer';
 export interface PendingOperation {
     account: string;
+    currency: string;
     kind: Operation;
     key: string;
     body: { amount: string; destination_account?: string };
