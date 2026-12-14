@@ -4,6 +4,8 @@ import { Auth } from './auth';
 import { AdminAccount } from './admin';
 import {
     ApiError,
+    DEMO,
+    enterDemo,
     errorMessage,
     readPending,
     readSession,
@@ -60,7 +62,25 @@ function App() {
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
     const [retry, setRetry] = useState(0);
+    const [entering, setEntering] = useState(() => DEMO && !session);
+    const entered = useRef(false);
     const token = session?.access_token;
+    function open(value: Session) {
+        saveSession(value);
+        setChecking(true);
+        setSession(value);
+        setMessage('');
+        navigate('overview');
+    }
+    useEffect(() => {
+        // A ref, not a cleanup flag: React's dev double-run must not open two sandboxes or drop the first.
+        if (!entering || entered.current) return;
+        entered.current = true;
+        enterDemo()
+            .then((result) => open(result.data))
+            .catch((error) => setMessage(errorMessage(error)))
+            .finally(() => setEntering(false));
+    }, [entering]);
     useEffect(() => {
         function expire(event: Event) {
             if ((event as CustomEvent<string>).detail !== token) return;
@@ -98,19 +118,14 @@ function App() {
             active = false;
         };
     }, [token, retry]);
-    if (!session)
+    if (!session && entering)
         return (
-            <Auth
-                message={message}
-                onSession={(value) => {
-                    saveSession(value);
-                    setChecking(true);
-                    setSession(value);
-                    setMessage('');
-                    navigate('overview');
-                }}
-            />
+            <div className="boot">
+                <Brand />
+                <Loading label="Opening the demo bank…" />
+            </div>
         );
+    if (!session) return <Auth message={message} onSession={open} />;
     if (checking)
         return (
             <div className="boot">
@@ -454,6 +469,20 @@ function Dashboard({
                             <Icon name="refresh" />
                         </button>
                     </div>
+                    {session.demo && screen === 'overview' && (
+                        <Notice tone="info">
+                            You’re in a demo bank with sample money, so try
+                            anything. To send a transfer, use{' '}
+                            {session.demo.recipient_name}’s account:{' '}
+                            <code className="demo-reference">
+                                {session.demo.recipient_account}
+                            </code>
+                            <CopyButton
+                                value={session.demo.recipient_account}
+                                label={`Copy ${session.demo.recipient_name}’s account reference`}
+                            />
+                        </Notice>
+                    )}
                     {actionError && <Notice>{actionError}</Notice>}
                     {pending === 'unreadable' && !admin && (
                         <Notice>

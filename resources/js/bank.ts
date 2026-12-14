@@ -37,6 +37,8 @@ export interface Session {
     access_token: string;
     expires_at: string;
     user: User;
+    /** Public demo only: the sample account visitors can send money to. */
+    demo?: { recipient_account: string; recipient_name: string };
 }
 export type Operation = 'deposit' | 'withdrawal' | 'transfer';
 export interface PendingOperation {

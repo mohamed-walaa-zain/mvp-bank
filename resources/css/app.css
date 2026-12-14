@@ -355,6 +355,28 @@ svg {
     border-color: #ecc8cb;
     color: #7f1d2d;
 }
+.demo-reference {
+    font-size: 0.82em;
+    overflow-wrap: anywhere;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.demo-entry {
+    display: grid;
+    gap: 8px;
+    margin-block: 6px 22px;
+}
+.demo-entry .btn {
+    width: 100%;
+    justify-content: center;
+}
+.demo-entry p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--ink-3);
+    text-align: center;
+}
 .notice-info {
     background: var(--well);
     border-color: var(--rule-soft);

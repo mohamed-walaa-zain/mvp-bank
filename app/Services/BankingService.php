@@ -66,6 +66,9 @@ class BankingService
                 if (! $recipient || $recipient->id === $primary->id) {
                     throw ValidationException::withMessages(['destination_account' => 'Choose a different existing destination account.']);
                 }
+                if (config('demo.enabled') && DemoBankService::isSandbox($primary) !== DemoBankService::isSandbox($recipient)) {
+                    throw ValidationException::withMessages(['destination_account' => 'Demo accounts can only send money to other demo accounts.']);
+                }
             }
 
             $ids = array_filter([$primary->id, $recipient?->id]);
