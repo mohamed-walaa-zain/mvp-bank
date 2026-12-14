@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, errorMessage, request } from './api';
 import type { Session } from './bank';
+import { Guilloche } from './motion';
 import { Brand, Button, Field, Icon, Notice } from './ui';
 
 export function Auth({
@@ -45,14 +46,14 @@ export function Auth({
                 <Brand />
                 <div className="story-copy">
                     <span className="story-kicker">
-                        <span /> A LITTLE MORE FREEDOM
+                        <span /> Simulated banking, exact to the piastre
                     </span>
                     <h1>
                         Your money.
                         <br />
                         Your pace.
                         <br />
-                        <em>Your possibilities.</em>
+                        Your possibilities.
                     </h1>
                     <p>
                         A simpler space for your everyday money.
@@ -60,27 +61,17 @@ export function Auth({
                         Make your next move with MVP Bank.
                     </p>
                 </div>
-                <div className="orbit-art" aria-hidden="true">
-                    <div className="orbit orbit-one" />
-                    <div className="orbit orbit-two" />
-                    <div className="orbit orbit-three" />
-                    <div className="orbit-center">
-                        <Icon name="spark" size={72} />
-                    </div>
-                    <div className="orbit-dot" />
-                    <div className="floating-note">
-                        <span className="note-icon">
-                            <Icon name="check" size={18} />
-                        </span>
-                        <span>
-                            Made for your next move.
-                            <small>Simple. Clear. In your control.</small>
-                        </span>
-                    </div>
+                <div className="specimen" aria-hidden="true">
+                    <Guilloche className="specimen-plate" rings={34} />
+                    <span className="foil-strip" />
+                    <span className="specimen-figure">
+                        <span>E£</span>1,000.00
+                    </span>
+                    <span className="specimen-serial">MVP 0000 0001</span>
                 </div>
                 <footer className="story-footer">
-                    <span>EVERYDAY BANKING, REIMAGINED.</span>
-                    <span>01 — ∞</span>
+                    <span>Move your pointer across the plate.</span>
+                    <span>No real money moves here.</span>
                 </footer>
             </section>
             <section className="auth-form-side">
@@ -96,7 +87,7 @@ export function Auth({
                     <div className="auth-mobile-brand">
                         <Brand />
                     </div>
-                    <span className="eyebrow">YOUR NEXT CHAPTER</span>
+                    <span className="eyebrow">Your next chapter</span>
                     <h2>
                         {register
                             ? 'A good place to start.'

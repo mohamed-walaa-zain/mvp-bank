@@ -5,6 +5,7 @@ import type {
     ReactNode,
 } from 'react';
 import { dateLabel, formatMoney, shortReference } from './bank';
+import { Odometer } from './motion';
 import type { Page, Transaction } from './bank';
 
 const paths: Record<string, ReactNode> = {
@@ -400,7 +401,7 @@ export function Receipt({
     return (
         <Modal
             title="All taken care of."
-            eyebrow="TRANSACTION RECEIPT"
+            eyebrow="Transaction receipt"
             onClose={onClose}
         >
             <div className="receipt-hero">
@@ -408,7 +409,7 @@ export function Receipt({
                     <Icon name="check" size={30} />
                 </span>
                 <p className="receipt-amount">
-                    {formatMoney(transaction.amount)}{' '}
+                    <Odometer value={formatMoney(transaction.amount)} />{' '}
                     <span>{transaction.currency}</span>
                 </p>
                 <Status value="completed" />

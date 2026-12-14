@@ -103,7 +103,7 @@ export function AdminAccount({
     return (
         <Modal
             title="Account workspace"
-            eyebrow="ADMINISTRATION"
+            eyebrow="Administration"
             onClose={onClose}
             busy={busy}
         >

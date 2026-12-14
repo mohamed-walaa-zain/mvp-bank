@@ -147,7 +147,7 @@ export function MoneyDialog({
     return (
         <Modal
             title={review ? 'Make sure it’s right.' : labels[kind]}
-            eyebrow={review ? 'REVIEW & CONFIRM' : 'YOUR MONEY, IN MOTION'}
+            eyebrow={review ? 'Review and confirm' : 'Your money, in motion'}
             onClose={onClose}
             busy={busy}
         >

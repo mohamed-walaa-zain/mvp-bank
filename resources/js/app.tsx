@@ -28,6 +28,7 @@ import type {
     Transaction,
     User,
 } from './bank';
+import { Guilloche, Odometer, useRibbon, useSealPress } from './motion';
 import { MoneyDialog } from './operations';
 import {
     Brand,
@@ -52,6 +53,7 @@ function navigate(screen: Screen) {
 }
 
 function App() {
+    useSealPress();
     const [session, setSession] = useState<Session | null>(readSession);
     const [checking, setChecking] = useState(!!session);
     const [error, setError] = useState('');
@@ -168,6 +170,8 @@ function Dashboard({
     const [receipt, setReceipt] = useState<Transaction | null>(null);
     const [adminAccount, setAdminAccount] = useState<Account | null>(null);
     const lock = useRef(false);
+    const nav = useRef<HTMLElement>(null);
+    useRibbon(nav, screen);
     const account =
         accounts?.data.find((item) => item.currency === 'EGP') ||
         accounts?.data[0];
@@ -300,9 +304,10 @@ function Dashboard({
                     <Brand small />
                 </a>
                 <div className="workspace-label">
-                    {admin ? 'BANK WORKSPACE' : 'YOUR PERSONAL SPACE'}
+                    {admin ? 'Bank workspace' : 'Your personal space'}
                 </div>
-                <nav aria-label="Main navigation">
+                <nav aria-label="Main navigation" ref={nav}>
+                    <span className="nav-ribbon" aria-hidden="true" />
                     {navigation.map((item) => (
                         <a
                             key={item.screen}
@@ -401,8 +406,8 @@ function Dashboard({
                                 {screen === 'overview'
                                     ? `${greeting}, ${session.user.name.split(' ')[0]}`
                                     : screen === 'transactions'
-                                      ? 'EVERY MOVE, IN ONE PLACE'
-                                      : 'THE DETAILS THAT MATTER'}
+                                      ? 'Every move, in one place'
+                                      : 'The details that matter'}
                             </p>
                             <h1>
                                 {screen === 'overview'
@@ -573,8 +578,9 @@ function Dashboard({
                             <>
                                 <div className="overview-top">
                                     <section className="balance-panel">
-                                        <div
-                                            className="balance-orbit"
+                                        <Guilloche className="balance-orbit" />
+                                        <span
+                                            className="foil-strip"
                                             aria-hidden="true"
                                         />
                                         <div className="balance-top">
@@ -585,7 +591,7 @@ function Dashboard({
                                                 Everyday account
                                             </span>
                                             <span className="balance-label">
-                                                EGYPTIAN POUND
+                                                Egyptian pound
                                             </span>
                                         </div>
                                         {loadingAccounts ? (
@@ -629,13 +635,25 @@ function Dashboard({
                                                     </button>
                                                 </div>
                                                 <div className="balance-number">
-                                                    {hidden
-                                                        ? '••••••'
-                                                        : formatMoney(
-                                                              account?.balance ||
-                                                                  '0.00',
-                                                          )}
+                                                    <Odometer
+                                                        value={
+                                                            hidden
+                                                                ? '••••••'
+                                                                : formatMoney(
+                                                                      account?.balance ||
+                                                                          '0.00',
+                                                                  )
+                                                        }
+                                                    />
                                                     <span>EGP</span>
+                                                </div>
+                                                <div
+                                                    className="microprint"
+                                                    aria-hidden="true"
+                                                >
+                                                    {'MVPBANK EXACT TO THE PIASTRE '.repeat(
+                                                        12,
+                                                    )}
                                                 </div>
                                                 <div className="balance-footer">
                                                     <span>
@@ -674,7 +692,7 @@ function Dashboard({
                                     </section>
                                     <section className="quick-actions">
                                         <p className="eyebrow">
-                                            MAKE YOUR NEXT MOVE
+                                            Make your next move
                                         </p>
                                         <h2>
                                             A little more
@@ -736,7 +754,7 @@ function Dashboard({
                                         </span>
                                         <div>
                                             <p className="eyebrow">
-                                                A FRESH START
+                                                A fresh start
                                             </p>
                                             <h2>
                                                 Your first account. Your next
@@ -1221,9 +1239,9 @@ function Activity({
             ) : (
                 <div className="transaction-list">
                     <div className="transaction-header">
-                        <span>TRANSACTION</span>
-                        <span>DATE</span>
-                        <span>AMOUNT</span>
+                        <span>Transaction</span>
+                        <span>Date</span>
+                        <span>Amount</span>
                         <span />
                     </div>
                     {(compact ? rows.slice(0, 5) : rows).map((transaction) => {
@@ -1333,11 +1351,15 @@ function ActivitySummary({
                     Money in
                 </span>
                 <strong>
-                    {unavailable
-                        ? '—'
-                        : hidden
-                          ? '••••'
-                          : formatMinor(incoming)}{' '}
+                    <Odometer
+                        value={
+                            unavailable
+                                ? '—'
+                                : hidden
+                                  ? '••••'
+                                  : formatMinor(incoming)
+                        }
+                    />{' '}
                     <small>EGP</small>
                 </strong>
             </div>
@@ -1347,11 +1369,15 @@ function ActivitySummary({
                     Money out
                 </span>
                 <strong>
-                    {unavailable
-                        ? '—'
-                        : hidden
-                          ? '••••'
-                          : formatMinor(outgoing)}{' '}
+                    <Odometer
+                        value={
+                            unavailable
+                                ? '—'
+                                : hidden
+                                  ? '••••'
+                                  : formatMinor(outgoing)
+                        }
+                    />{' '}
                     <small>EGP</small>
                 </strong>
             </div>
