@@ -1124,13 +1124,9 @@ textarea::placeholder {
         inset 0 0 0 1px rgb(255 255 255 / 0.04),
         0 36px 60px -36px rgb(13 26 51 / 0.75);
 }
-.balance-panel > :not(.balance-orbit, .foil-strip) {
+.balance-panel > :not(.balance-orbit) {
     position: relative;
     z-index: 2;
-}
-.balance-panel > .foil-strip {
-    inset-block: 66px 64px;
-    inset-inline-end: 26%;
 }
 .balance-orbit {
     position: absolute;
@@ -2409,10 +2405,6 @@ textarea::placeholder {
         min-height: 260px;
         padding: 24px 22px 18px;
         border-radius: 20px;
-    }
-    .balance-panel > .foil-strip {
-        inset-inline-end: 5%;
-        width: 26px;
     }
     .balance-orbit {
         width: 115%;
