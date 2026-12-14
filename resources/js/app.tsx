@@ -634,10 +634,6 @@ function Dashboard({
                                 <div className="overview-top">
                                     <section className="balance-panel">
                                         <Guilloche className="balance-orbit" />
-                                        <span
-                                            className="foil-strip"
-                                            aria-hidden="true"
-                                        />
                                         <div className="balance-top">
                                             <span className="flex items-center gap-2">
                                                 <span className="balance-currency">
