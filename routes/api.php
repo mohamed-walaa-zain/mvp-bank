@@ -16,6 +16,7 @@ Route::get('/health', function () {
 Route::prefix('auth')->name('auth.')->group(function (): void {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:registration')->name('register');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
+    Route::post('/demo', [AuthController::class, 'demo'])->middleware('throttle:demo')->name('demo');
 
     Route::middleware(['auth:sanctum', 'throttle:authenticated-api'])->group(function (): void {
         Route::get('/me', [AuthController::class, 'me'])->name('me');

@@ -3,6 +3,8 @@
 A simulated banking application built with Laravel, with MySQL for local development and Neon PostgreSQL for hosting.
 Start with EGP; transfers must use the same currency.
 
+**Live demo:** https://mvp-bank.vercel.app opens straight into a sample bank, with no sign-up. Every visitor gets their own copy with sample money and history, and can send money to a sample recipient. Nothing is real, and each copy is removed after 24 hours.
+
 ## Completed MVP
 
 Laravel 13.33.0 and Sanctum 4.3.3 are installed. Exact dependency versions are recorded in `composer.lock`.
@@ -227,6 +229,16 @@ Reasons contain 3–500 characters. Status and audit history commit together whi
 | `routes/console.php` | Schedules daily removal of expired tokens after a 24-hour grace period. |
 
 Expired tokens are rejected even without cleanup. To run the cleanup schedule locally, use `php artisan schedule:work` in a separate terminal.
+
+## Public demo mode
+
+Set `DEMO_MODE=true` only on a public demo deployment. The page then calls `POST /api/v1/auth/demo`, which creates a sandbox: a visitor customer with an EGP account, a sample recipient, and a short history made through the normal banking service. Then it signs the visitor in.
+
+- Sandbox users have `@demo.mvpbank.invalid` addresses. In demo mode, transfers between a sandbox and a real account are refused in both directions.
+- Each new visit removes sandboxes older than 24 hours, together with their tokens and ledger rows. Real accounts are never touched.
+- Entry is rate-limited to 5 a minute and 20 an hour per IP address.
+
+Leave `DEMO_MODE` unset on a real bank.
 
 ## Setup for a fresh copy
 

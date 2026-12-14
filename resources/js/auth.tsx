@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ApiError, errorMessage, request } from './api';
+import { ApiError, DEMO, enterDemo, errorMessage, request } from './api';
 import type { Session } from './bank';
 import { Guilloche } from './motion';
 import { Brand, Button, Field, Icon, Notice } from './ui';
@@ -19,18 +19,23 @@ export function Auth({
     const [errors, setErrors] = useState<Record<string, string[]>>({});
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        const body = Object.fromEntries(new FormData(event.currentTarget));
+        await send(() =>
+            request<{ data: Session }>(
+                `/auth/${register ? 'register' : 'login'}`,
+                undefined,
+                body,
+            ),
+        );
+    }
+    async function send(call: () => Promise<{ data: Session }>) {
         if (lock.current) return;
         lock.current = true;
         setBusy(true);
         setError('');
         setErrors({});
-        const body = Object.fromEntries(new FormData(event.currentTarget));
         try {
-            const result = await request<{ data: Session }>(
-                `/auth/${register ? 'register' : 'login'}`,
-                undefined,
-                body,
-            );
+            const result = await call();
             onSession(result.data);
         } catch (error) {
             setError(errorMessage(error));
@@ -98,6 +103,21 @@ export function Auth({
                             ? 'A few details. A whole new way to bank.'
                             : 'Sign in and pick up where you left off.'}
                     </p>
+                    {DEMO && (
+                        <div className="demo-entry">
+                            <Button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => send(enterDemo)}
+                            >
+                                Enter the demo bank
+                            </Button>
+                            <p>
+                                No sign-up. You get your own copy with sample
+                                money.
+                            </p>
+                        </div>
+                    )}
                     <div
                         className="auth-tabs"
                         role="group"

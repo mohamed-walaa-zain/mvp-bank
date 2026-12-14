@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\DemoBankService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -63,6 +64,20 @@ class AuthController extends Controller
         }, 200_000);
     }
 
+    public function demo(Request $request, DemoBankService $demo): JsonResponse
+    {
+        abort_unless(config('demo.enabled'), 404);
+
+        [$visitor, , $recipient] = $demo->open();
+
+        return $this->tokenResponse($request, $visitor, 201, [
+            'demo' => [
+                'recipient_account' => $recipient->reference,
+                'recipient_name' => $recipient->user->name,
+            ],
+        ]);
+    }
+
     public function me(Request $request): JsonResponse
     {
         return (new UserResource($request->user()))->response()->header('Cache-Control', 'no-store');
@@ -75,7 +90,7 @@ class AuthController extends Controller
         return response()->noContent()->header('Cache-Control', 'no-store');
     }
 
-    private function tokenResponse(Request $request, User $user, int $status = 200): JsonResponse
+    private function tokenResponse(Request $request, User $user, int $status = 200, array $extra = []): JsonResponse
     {
         $expiresAt = now()->addMinutes((int) config('sanctum.expiration'));
         $token = $user->createToken('api', ['*'], $expiresAt);
@@ -86,6 +101,7 @@ class AuthController extends Controller
                 'access_token' => $token->plainTextToken,
                 'token_type' => 'Bearer',
                 'expires_at' => $expiresAt->toIso8601String(),
+                ...$extra,
             ],
         ], $status)->header('Cache-Control', 'no-store');
     }

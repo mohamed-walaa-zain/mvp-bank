@@ -42,6 +42,10 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(5)->by('identity:'.hash('sha256', $identity.'|'.$request->ip())),
             ];
         });
+        RateLimiter::for('demo', fn (Request $request): array => [
+            Limit::perMinute(5)->by('demo-minute:'.$request->ip()),
+            Limit::perHour(20)->by('demo-hour:'.$request->ip()),
+        ]);
         RateLimiter::for('authenticated-api', fn (Request $request) => Limit::perMinute(60)->by($request->user()->id));
     }
 }

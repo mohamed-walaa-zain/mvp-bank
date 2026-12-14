@@ -84,6 +84,13 @@ export async function request<T>(
     }
     return result as T;
 }
+/** The public demo opens straight into a sample bank; the server sets this per deployment. */
+export const DEMO =
+    typeof document !== 'undefined' &&
+    document.querySelector('meta[name="mvp-demo"]')?.getAttribute('content') === 'on';
+export function enterDemo(): Promise<{ data: Session }> {
+    return request<{ data: Session }>('/auth/demo', undefined, {});
+}
 export function errorMessage(error: unknown): string {
     return error instanceof Error
         ? error.message
