@@ -68,9 +68,11 @@ class AuthController extends Controller
     {
         abort_unless(config('demo.enabled'), 404);
 
-        [$visitor, , $recipient] = $demo->open();
+        $role = $request->validate(['role' => ['sometimes', 'string', 'in:customer,admin']])['role'] ?? 'customer';
+        [$entrant, , $recipient] = $demo->open($role === 'admin');
 
-        return $this->tokenResponse($request, $visitor, 201, [
+        // Only the customer gets the send-money tip; the admin manages the sandbox instead.
+        return $this->tokenResponse($request, $entrant, 201, $entrant->isAdmin() ? [] : [
             'demo' => [
                 'recipient_account' => $recipient->reference,
                 'recipient_name' => $recipient->user->name,

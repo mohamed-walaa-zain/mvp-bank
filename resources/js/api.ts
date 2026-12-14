@@ -88,8 +88,15 @@ export async function request<T>(
 export const DEMO =
     typeof document !== 'undefined' &&
     document.querySelector('meta[name="mvp-demo"]')?.getAttribute('content') === 'on';
-export function enterDemo(): Promise<{ data: Session }> {
-    return request<{ data: Session }>('/auth/demo', undefined, {});
+export type DemoRole = 'customer' | 'admin';
+/** A shared link can pick the role: /?role=admin opens the sandbox as its bank admin. */
+export const DEMO_ROLE: DemoRole =
+    typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).get('role') === 'admin'
+        ? 'admin'
+        : 'customer';
+export function enterDemo(role: DemoRole = 'customer'): Promise<{ data: Session }> {
+    return request<{ data: Session }>('/auth/demo', undefined, { role });
 }
 export function errorMessage(error: unknown): string {
     return error instanceof Error

@@ -22,6 +22,11 @@ class TransactionController extends Controller
                 $query->whereHas('sourceAccount', fn (Builder $accounts) => $accounts->where('user_id', $request->user()->id))
                     ->orWhereHas('destinationAccount', fn (Builder $accounts) => $accounts->where('user_id', $request->user()->id));
             });
+        } elseif ($request->user()->sandbox()) {
+            $query->where(function (Builder $query) use ($request): void {
+                $query->whereHas('sourceAccount', fn (Builder $accounts) => $request->user()->limitToSandbox($accounts))
+                    ->orWhereHas('destinationAccount', fn (Builder $accounts) => $request->user()->limitToSandbox($accounts));
+            });
         }
 
         return $this->history($query);

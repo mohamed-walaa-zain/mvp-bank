@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\TransactionType;
+use App\Enums\UserRole;
 use App\Models\Account;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -26,13 +27,14 @@ class DemoBankService
         return str_ends_with($account->user()->value('email') ?? '', '@'.self::DOMAIN);
     }
 
-    /** @return array{User, Account, Account} visitor, visitor account, recipient account */
-    public function open(): array
+    /** @return array{User, Account, Account} entrant (the visitor, or the sandbox admin), visitor account, recipient account */
+    public function open(bool $asAdmin = false): array
     {
         $this->prune();
 
-        $visitor = $this->customer('Demo visitor', 'visitor');
-        $friend = $this->customer('Salma Adel', 'recipient');
+        $sandbox = Str::lower(Str::random(16));
+        $visitor = $this->customer('Demo visitor', 'visitor', $sandbox);
+        $friend = $this->customer('Salma Adel', 'recipient', $sandbox);
         $account = $this->banking->openAccount($visitor, 'EGP');
         $friendAccount = $this->banking->openAccount($friend, 'EGP');
 
@@ -52,7 +54,14 @@ class DemoBankService
                 ->update(['created_at' => now()->subDays($daysAgo)->setTime(10 + $daysAgo, 15)]);
         }
 
-        return [$visitor, $account->fresh('currency'), $friendAccount];
+        $entrant = $visitor;
+        if ($asAdmin) {
+            // Same sandbox suffix: this admin can see and freeze these two accounts and nothing else.
+            $entrant = $this->customer('Demo admin', 'admin', $sandbox);
+            $entrant->forceFill(['role' => UserRole::Admin])->save();
+        }
+
+        return [$entrant, $account->fresh('currency'), $friendAccount];
     }
 
     /** Remove sandboxes older than the demo lifetime, oldest first, in small batches. */
@@ -81,11 +90,11 @@ class DemoBankService
         return $users->count();
     }
 
-    private function customer(string $name, string $kind): User
+    private function customer(string $name, string $kind, string $sandbox): User
     {
         return User::create([
             'name' => $name,
-            'email' => $kind.'-'.Str::uuid().'@'.self::DOMAIN,
+            'email' => $kind.'.'.$sandbox.'@'.self::DOMAIN,
             'password' => Hash::make(Str::random(40)),
         ]);
     }

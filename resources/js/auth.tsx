@@ -108,13 +108,21 @@ export function Auth({
                             <Button
                                 type="button"
                                 disabled={busy}
-                                onClick={() => send(enterDemo)}
+                                onClick={() => send(() => enterDemo('customer'))}
                             >
-                                Enter the demo bank
+                                Enter as a customer
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => send(() => enterDemo('admin'))}
+                            >
+                                Enter as the bank admin
                             </Button>
                             <p>
                                 No sign-up. You get your own copy with sample
-                                money.
+                                money; the admin can only see that copy.
                             </p>
                         </div>
                     )}

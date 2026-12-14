@@ -15,7 +15,8 @@ class TransactionPolicy
 
     public function view(User $user, Transaction $transaction): Response
     {
-        return $user->isAdmin()
+        return $user->administers($transaction->sourceAccount)
+            || $user->administers($transaction->destinationAccount)
             || $transaction->sourceAccount?->user_id === $user->id
             || $transaction->destinationAccount?->user_id === $user->id
                 ? Response::allow()
