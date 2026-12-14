@@ -19,6 +19,8 @@ class AccountController extends Controller
         $query = Account::with('currency');
         if (! $request->user()->isAdmin()) {
             $query->where('user_id', $request->user()->id);
+        } else {
+            $request->user()->limitToSandbox($query);
         }
 
         return AccountResource::collection($query->orderByDesc('id')->paginate(25))

@@ -16,7 +16,7 @@ class AccountPolicy
 
     public function view(User $user, Account $account): Response
     {
-        return $user->isAdmin() || $account->user_id === $user->id
+        return $user->administers($account) || $account->user_id === $user->id
             ? Response::allow()
             : Response::denyAsNotFound();
     }
@@ -43,12 +43,12 @@ class AccountPolicy
 
     public function freeze(User $user, Account $account): bool
     {
-        return $user->isAdmin();
+        return $user->administers($account);
     }
 
     public function unfreeze(User $user, Account $account): bool
     {
-        return $user->isAdmin();
+        return $user->administers($account);
     }
 
     private function operate(User $user, Account $account): Response

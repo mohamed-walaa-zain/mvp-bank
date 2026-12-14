@@ -25,7 +25,7 @@ class RegisterRequest extends FormRequest
     {
         return [
             'name' => ['bail', 'required', 'string', 'max:255'],
-            'email' => ['bail', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
+            'email' => ['bail', 'required', 'string', 'email', 'max:255', 'not_regex:/@demo\.mvpbank\.invalid$/', Rule::unique('users', 'email')],
             'password' => ['bail', 'required', 'string', 'min:12', new BcryptPassword, 'confirmed'],
             'role' => ['prohibited'],
         ];

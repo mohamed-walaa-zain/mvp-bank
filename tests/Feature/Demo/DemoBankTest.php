@@ -63,6 +63,55 @@ class DemoBankTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('destination_account');
     }
 
+    public function test_demo_admin_manages_only_its_own_sandbox(): void
+    {
+        config(['demo.enabled' => true]);
+        $other = $this->postJson('/api/v1/auth/demo')->assertCreated()->json('data.user.id');
+        $otherAccount = Account::query()->whereHas('user', fn ($query) => $query->whereKey($other))->sole();
+        $real = Account::factory()->create();
+
+        $response = $this->postJson('/api/v1/auth/demo', ['role' => 'admin'])->assertCreated()
+            ->assertJsonPath('data.user.role', 'admin')->assertJsonMissingPath('data.demo');
+        $this->withToken($response->json('data.access_token'));
+
+        $accounts = collect($this->getJson('/api/v1/accounts')->assertOk()->json('data'));
+        $this->assertCount(2, $accounts);
+        $this->assertNotContains($otherAccount->reference, $accounts->pluck('reference'));
+        $this->assertNotContains($real->reference, $accounts->pluck('reference'));
+        $this->assertSame(6, $this->getJson('/api/v1/transactions')->json('meta.total'));
+
+        $own = $accounts->first()['reference'];
+        $this->postJson('/api/v1/admin/accounts/'.$own.'/freeze', ['reason' => 'Demo check'])->assertOk()->assertJsonPath('data.status', 'frozen');
+        $this->getJson('/api/v1/admin/accounts/'.$own.'/status-changes')->assertOk()->assertJsonCount(1, 'data');
+
+        foreach ([$otherAccount, $real] as $outside) {
+            $this->getJson('/api/v1/accounts/'.$outside->reference)->assertNotFound();
+            $this->postJson('/api/v1/admin/accounts/'.$outside->reference.'/freeze', ['reason' => 'Not mine'])->assertNotFound();
+            $this->getJson('/api/v1/admin/accounts/'.$outside->reference.'/status-changes')->assertNotFound();
+            $this->assertSame('active', $outside->fresh()->status->value);
+        }
+        $outsideTransaction = Transaction::query()->where('source_account_id', $otherAccount->id)
+            ->orWhere('destination_account_id', $otherAccount->id)->value('id');
+        $this->getJson('/api/v1/transactions/'.$outsideTransaction)->assertNotFound();
+    }
+
+    public function test_demo_role_is_validated_and_real_admins_still_see_every_account(): void
+    {
+        config(['demo.enabled' => true]);
+        $this->postJson('/api/v1/auth/demo', ['role' => 'owner'])->assertUnprocessable()->assertJsonValidationErrors('role');
+        $this->postJson('/api/v1/auth/demo')->assertCreated();
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Sneaky', 'email' => 'admin.abcdefghijklmnop@demo.mvpbank.invalid',
+            'password' => 'a-long-password-1', 'password_confirmation' => 'a-long-password-1',
+        ])->assertUnprocessable()->assertJsonValidationErrors('email');
+
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($admin->createToken('api')->plainTextToken)
+            ->getJson('/api/v1/accounts')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_expired_sandboxes_are_removed_whole_and_real_data_is_kept(): void
     {
         config(['demo.enabled' => true]);

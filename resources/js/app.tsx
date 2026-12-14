@@ -5,6 +5,7 @@ import { AdminAccount } from './admin';
 import {
     ApiError,
     DEMO,
+    DEMO_ROLE,
     enterDemo,
     errorMessage,
     readPending,
@@ -57,7 +58,12 @@ function navigate(screen: Screen) {
 
 function App() {
     useSealPress();
-    const [session, setSession] = useState<Session | null>(readSession);
+    const [session, setSession] = useState<Session | null>(() => {
+        const saved = readSession();
+        // A link that names a role opens that role, even after an earlier visit as the other one.
+        const asked = DEMO && new URLSearchParams(location.search).has('role');
+        return asked && saved && saved.user.role !== DEMO_ROLE ? null : saved;
+    });
     const [checking, setChecking] = useState(!!session);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
@@ -76,7 +82,7 @@ function App() {
         // A ref, not a cleanup flag: React's dev double-run must not open two sandboxes or drop the first.
         if (!entering || entered.current) return;
         entered.current = true;
-        enterDemo()
+        enterDemo(DEMO_ROLE)
             .then((result) => open(result.data))
             .catch((error) => setMessage(errorMessage(error)))
             .finally(() => setEntering(false));
