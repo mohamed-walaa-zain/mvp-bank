@@ -65,6 +65,52 @@ class PreviewUserSeederTest extends TestCase
         $this->assertSame($before, User::query()->orderBy('id')->get()->map->getRawOriginal()->all());
     }
 
+    public function test_promoting_a_pre_registered_preview_customer_revokes_their_existing_token(): void
+    {
+        $registration = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Existing customer',
+            'email' => 'preview-admin@example.test',
+            'password' => 'original-password-123',
+            'password_confirmation' => 'original-password-123',
+        ])->assertCreated();
+
+        $this->seed(PreviewUserSeeder::class);
+
+        $this->withToken($registration->json('data.access_token'))
+            ->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_password_rotation_revokes_tokens_but_unchanged_preview_users_keep_theirs(): void
+    {
+        $this->seed(PreviewUserSeeder::class);
+        $admin = User::query()->where('email', 'preview-admin@example.test')->sole();
+        $customer = User::query()->where('email', 'frontend-check@example.test')->sole();
+        $oldToken = $admin->createToken('old')->plainTextToken;
+        $unchangedToken = $customer->createToken('unchanged');
+        config(['preview.passwords.admin' => 'replacement-secret-123']);
+
+        $this->seed(PreviewUserSeeder::class);
+
+        $this->withToken($oldToken)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->assertModelExists($unchangedToken->accessToken);
+        $this->assertTrue(Hash::check('replacement-secret-123', $admin->fresh()->password));
+    }
+
+    public function test_role_repair_revokes_tokens_even_when_the_password_is_unchanged(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'preview-admin@example.test',
+            'password' => 'test-admin-secret',
+        ]);
+        $token = $user->createToken('before-promotion');
+
+        $this->seed(PreviewUserSeeder::class);
+
+        $this->assertModelMissing($token->accessToken);
+        $this->assertSame(UserRole::Admin, $user->fresh()->role);
+    }
+
     #[DataProvider('incorrectPasswords')]
     public function test_repairs_only_target_credentials_and_role_preserving_existing_profile(bool $malformedHash): void
     {
@@ -102,7 +148,7 @@ class PreviewUserSeederTest extends TestCase
             $this->seed(PreviewUserSeeder::class);
             $this->fail('Invalid preview configuration must fail before writing users.');
         } catch (InvalidArgumentException $exception) {
-            $this->assertSame('Provide all three preview passwords, each between 1 and 72 bytes with no null characters.', $exception->getMessage());
+            $this->assertSame('Provide all three preview passwords, each at least 12 characters and at most 72 bytes with no null characters.', $exception->getMessage());
         }
 
         $this->assertDatabaseCount('users', $before);
@@ -114,6 +160,8 @@ class PreviewUserSeederTest extends TestCase
         return [
             'missing' => [null],
             'empty' => [''],
+            'too short' => ['short'],
+            'short multibyte password' => [str_repeat('é', 11)],
             'too long' => [str_repeat('a', 73)],
             'null character' => ["invalid\0secret"],
         ];

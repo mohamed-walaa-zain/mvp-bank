@@ -14,11 +14,15 @@ abstract class TestCase extends BaseTestCase
     {
         $app = parent::createApplication();
 
+        $driver = $app['config']->get('database.default');
+        $connection = $app['config']->get("database.connections.{$driver}", []);
+
         if ($app->configurationIsCached()
-            || $app['config']->get('database.default') !== 'mysql'
-            || $app['config']->get('database.connections.mysql.database') !== 'mvp_bank_test'
-            || $app['config']->get('database.connections.mysql.url')) {
-            throw new RuntimeException('Tests require uncached configuration and the dedicated mvp_bank_test MySQL database.');
+            || ! in_array($driver, ['mysql', 'pgsql'], true)
+            || ($connection['database'] ?? null) !== 'mvp_bank_test'
+            || ! empty($connection['url'])
+            || ! empty($connection['direct'])) {
+            throw new RuntimeException('Tests require uncached configuration and the dedicated mvp_bank_test MySQL or PostgreSQL database without URL or direct overrides.');
         }
 
         return $app;

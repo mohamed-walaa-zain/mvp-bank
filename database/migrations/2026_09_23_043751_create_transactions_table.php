@@ -19,8 +19,9 @@ return new class extends Migration
             $table->bigInteger('amount_minor');
             $table->foreignId('source_account_id')->nullable();
             $table->foreignId('destination_account_id')->nullable();
-            $table->string('idempotency_key', 128)->charset('ascii')->collation('ascii_bin');
-            $table->char('request_hash', 64)->charset('ascii')->collation('ascii_bin');
+            $collation = DB::getDriverName() === 'pgsql' ? 'C' : 'ascii_bin';
+            $table->string('idempotency_key', 128)->charset('ascii')->collation($collation);
+            $table->char('request_hash', 64)->charset('ascii')->collation($collation);
             $table->timestamp('created_at')->useCurrent();
             $table->unique(['initiated_by', 'idempotency_key']);
             $table->index(['source_account_id', 'created_at', 'id'], 'transactions_outgoing_history');

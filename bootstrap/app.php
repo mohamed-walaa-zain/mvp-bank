@@ -4,6 +4,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -21,4 +24,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request): Response {
+            if ($request->routeIs('accounts.deposit', 'accounts.withdraw', 'accounts.transfer')
+                && (($exception instanceof ValidationException && $response->getStatusCode() === 422)
+                    || ($exception instanceof HttpExceptionInterface && $response->getStatusCode() === 409))) {
+                $response->headers->set('X-Bank-Rejection', '1');
+                $response->headers->set('Cache-Control', 'no-store');
+            }
+
+            return $response;
+        });
     })->create();

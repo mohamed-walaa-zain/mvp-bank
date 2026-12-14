@@ -8,6 +8,14 @@
         }
     },
     "rewrites": [
-        { "source": "/(.*)", "destination": { "service": "app" } }
+        {
+            "source": "/(.*)",
+            "destination": {
+                "service": "app"
+            }
+        }
+    ],
+    "regions": [
+        "fra1"
     ]
 }

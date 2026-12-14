@@ -4,7 +4,7 @@ Status: MVP implemented and tested; ready for your review. Currency choices are 
 
 ## Confirmed scope
 
-- Build from scratch using the latest stable Laravel release, REST APIs, and MySQL.
+- Build with Laravel and REST APIs. Local development uses MySQL; the hosted database uses a separate Neon PostgreSQL project in Frankfurt.
 - Current framework target: Laravel 13, requiring PHP 8.3 or newer.
 - Customer and admin roles; authentication using Laravel Sanctum.
 - Accounts, balances, deposits, withdrawals, internal transfers, and transaction history.

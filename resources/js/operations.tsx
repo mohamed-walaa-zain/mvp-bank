@@ -1,6 +1,11 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ApiError, errorMessage, request, savePending } from './api';
+import {
+    ApiError,
+    definitiveMoneyRejection,
+    errorMessage,
+    submitMoneyOperation,
+} from './api';
 import {
     formatMoney,
     minorUnits,
@@ -20,11 +25,6 @@ const labels = {
     deposit: 'Add money',
     withdrawal: 'Withdraw money',
     transfer: 'Send money',
-};
-const endpoints = {
-    deposit: 'deposits',
-    withdrawal: 'withdrawals',
-    transfer: 'transfers',
 };
 
 export function MoneyDialog({
@@ -99,6 +99,7 @@ export function MoneyDialog({
         try {
             const operation = attempt.current || {
                 account: account.reference,
+                currency: account.currency,
                 kind,
                 key: crypto.randomUUID(),
                 body: {
@@ -108,34 +109,22 @@ export function MoneyDialog({
                         : {}),
                 },
             };
-            savePending(session.user.id, operation);
             attempt.current = operation;
             onPending(operation);
-            const result = await request<{ data: Transaction }>(
-                `/accounts/${encodeURIComponent(operation.account)}/${endpoints[operation.kind]}`,
-                session.access_token,
-                operation.body,
-                operation.key,
-            );
-            savePending(session.user.id, null);
+            const transaction = await submitMoneyOperation(session, operation);
             attempt.current = null;
             onPending(null);
-            onComplete(result.data);
+            onComplete(transaction);
         } catch (error) {
-            const definitive =
-                error instanceof ApiError &&
-                error.status >= 400 &&
-                error.status < 500 &&
-                error.status !== 401;
+            const definitive = definitiveMoneyRejection(error);
             if (definitive) {
-                savePending(session.user.id, null);
                 attempt.current = null;
                 onPending(null);
                 setReview(false);
                 setErrors(error.errors);
             }
             setError(
-                definitive
+                definitive || !(error instanceof ApiError)
                     ? errorMessage(error)
                     : 'We couldn’t confirm the result. Retry this same operation to check it safely; it will not move money twice.',
             );
