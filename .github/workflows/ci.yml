@@ -16,9 +16,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Official Docker images from the AWS mirror: Docker Hub rate-limits GitHub runners.
     services:
       mysql:
-        image: mysql:8.4
+        image: public.ecr.aws/docker/library/mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: ci-only
           MYSQL_DATABASE: mvp_bank_test
@@ -29,7 +30,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-only
