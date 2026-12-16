@@ -3,28 +3,24 @@
 namespace App\Models;
 
 use App\Enums\TransactionType;
+use App\Models\Concerns\HasPublicReference;
 use Database\Factories\TransactionFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Str;
 use LogicException;
 
 #[Hidden(['idempotency_key', 'request_hash'])]
 class Transaction extends Model
 {
     /** @use HasFactory<TransactionFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicReference;
 
     public const UPDATED_AT = null;
 
     protected static function booted(): void
     {
-        static::creating(function (Transaction $transaction): void {
-            $transaction->reference ??= (string) Str::uuid();
-        });
-
         static::updating(function (Transaction $transaction): void {
             throw new LogicException('Completed transactions cannot be modified.');
         });
@@ -42,11 +38,6 @@ class Transaction extends Model
             'amount_minor' => 'integer',
             'created_at' => 'immutable_datetime',
         ];
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'reference';
     }
 
     /** @return BelongsTo<User, $this> */

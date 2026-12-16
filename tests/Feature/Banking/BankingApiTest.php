@@ -9,6 +9,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -52,6 +53,23 @@ class BankingApiTest extends TestCase
         $this->getJson('/api/v1/accounts/'.$other->reference)->assertNotFound();
         $this->getJson('/api/v1/accounts/'.$other->reference.'/transactions')->assertNotFound();
         $this->patchJson('/api/v1/accounts/'.$own->reference, ['balance' => '999.00'])->assertMethodNotAllowed();
+    }
+
+    public function test_every_reference_route_treats_a_malformed_reference_as_not_found(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+        $this->asUser($admin);
+
+        $routes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => array_intersect($route->parameterNames(), ['account', 'transaction']));
+        $this->assertCount(9, $routes);
+
+        foreach ($routes as $route) {
+            foreach (['1', 'not-a-uuid'] as $reference) {
+                $this->json($route->methods()[0], preg_replace('/\{\w+\}/', $reference, $route->uri()))->assertNotFound();
+            }
+        }
     }
 
     public function test_deposit_withdrawal_and_transfer_update_balances_and_history(): void
