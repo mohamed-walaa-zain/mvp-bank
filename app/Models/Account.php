@@ -3,18 +3,18 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use App\Models\Concerns\HasPublicReference;
 use Database\Factories\AccountFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 use LogicException;
 
 class Account extends Model
 {
     /** @use HasFactory<AccountFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicReference;
 
     /** @var array<string, mixed> */
     protected $attributes = [
@@ -24,10 +24,6 @@ class Account extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (Account $account): void {
-            $account->reference ??= (string) Str::uuid();
-        });
-
         static::updating(function (Account $account): void {
             if ($account->isDirty(['user_id', 'currency_id', 'reference'])) {
                 throw new LogicException('Account ownership, currency, and reference cannot be changed.');
@@ -47,11 +43,6 @@ class Account extends Model
     public function isFrozen(): bool
     {
         return $this->status === AccountStatus::Frozen;
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'reference';
     }
 
     /** @return BelongsTo<User, $this> */
