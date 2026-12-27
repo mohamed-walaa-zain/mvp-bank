@@ -23,4 +23,11 @@ class FrontendTest extends TestCase
 
         $response->assertNotFound()->assertJsonStructure(['message']);
     }
+
+    public function test_the_bank_cannot_be_framed_by_other_sites(): void
+    {
+        $this->get('/')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
 }
